@@ -58,6 +58,15 @@ class EventoController(
 
     @PatchMapping("/{id}/cancelar")
     fun cancelar(@PathVariable id: Long) = ResponseEntity.ok(eventoService.cancelar(id))
+
+    @PutMapping("/{id}")
+    fun actualizar(@PathVariable id: Long, @RequestBody request: EventoRequest) = ResponseEntity.ok(eventoService.actualizar(id, request))
+
+    @DeleteMapping("/{id}")
+    fun eliminar(@PathVariable id: Long): ResponseEntity<Void> {
+        eventoService.eliminar(id)
+        return ResponseEntity.noContent().build()
+    }
 }
 
 @RestController

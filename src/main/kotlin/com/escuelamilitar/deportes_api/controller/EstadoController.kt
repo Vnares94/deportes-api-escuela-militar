@@ -32,7 +32,7 @@ class EstadoService(
         val miembros = inscritos.flatMap { it.integrantes }.toSet()
         val directorio = usuarios.findAll().filter {
             actual.rol == RolUsuario.ADMIN || it.id == actual.id ||
-                (it.activo && it.rol == RolUsuario.CADETE && it.compania == actual.compania) || it.id in miembros
+                (it.activo && it.rol == RolUsuario.CADETE) || it.id in miembros
         }.map { u -> u.usuarioDto().let { if (actual.rol != RolUsuario.ADMIN && u.id != actual.id) it.copy(correo = "") else it } }
         return EstadoResponse(actual.usuarioDto(), directorio, canchas.listar(), reservas.listar(null, null),
             Grado.entries.map { reservas.politica(it) }, eventos.listar(null), inscritos, esperas.listar(), avisos.listarPorUsuario(actual.id))
