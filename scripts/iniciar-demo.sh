@@ -4,9 +4,9 @@ set -euo pipefail
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 bash "$PROJECT_DIR/scripts/iniciar-postgres-demo.sh"
 
-JAR="$PROJECT_DIR/build/libs/deportes-api-0.0.6-SNAPSHOT.jar"
+JAR="$PROJECT_DIR/build/libs/deportes-api-0.0.7-SNAPSHOT.jar"
 if [[ ! -f "$JAR" ]]; then
-    JAR="$PROJECT_DIR/../../entrega-prueba/deportes-api-render-prueba.jar"
+    JAR="$PROJECT_DIR/../../entrega-prueba/deportes-api-1.10-prueba.jar"
 fi
 if [[ ! -f "$JAR" ]]; then
     echo "Falta el JAR de la API. Compílalo con JDK 17 y bash gradlew bootJar." >&2

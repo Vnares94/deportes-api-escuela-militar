@@ -26,8 +26,8 @@ if [[ "$DATABASE_SCHEMA" == public || ! "$DATABASE_SCHEMA" =~ ^[a-z][a-z0-9_]*$ 
     exit 1
 fi
 export PORT="${PORT:-8081}" DEMO_DATA="${DEMO_DATA:-true}"
-JAR="$PROJECT_DIR/build/libs/deportes-api-0.0.6-SNAPSHOT.jar"
-if [[ ! -f "$JAR" ]]; then JAR="$PROJECT_DIR/../../entrega-prueba/deportes-api-render-prueba.jar"; fi
+JAR="$PROJECT_DIR/build/libs/deportes-api-0.0.7-SNAPSHOT.jar"
+if [[ ! -f "$JAR" ]]; then JAR="$PROJECT_DIR/../../entrega-prueba/deportes-api-1.10-prueba.jar"; fi
 if [[ ! -f "$JAR" ]]; then
     echo "Falta el JAR de deportes-api. Compila con bash gradlew bootJar." >&2
     exit 1
