@@ -27,6 +27,37 @@ class EventoService(
     fun crear(r: EventoRequest): EventoResponse {
         agenda.bloquear()
         actor.admin()
+        val seleccionadas = validar(r)
+        val evento = eventos.saveAndFlush(Evento(titulo = r.titulo.trim(), descripcion = r.descripcion.trim(),
+            disciplina = r.disciplina.trim(), fecha = r.fecha, horaInicio = r.horaInicio, horaFin = r.horaFin,
+            cupoEquipos = r.cupoEquipos, minimoIntegrantes = r.minimoIntegrantes, canchas = seleccionadas.toMutableList()))
+        usuarios.findAll().filter { it.activo }.forEach {
+            avisos.enviar(it, "Nuevo evento", "${evento.titulo} · ${evento.fecha}", "EVENTOS")
+        }
+        return evento.respuesta()
+    }
+    @Transactional
+    fun actualizar(id: Long, r: EventoRequest): EventoResponse {
+        agenda.bloquear()
+        actor.admin()
+        val evento = obtener(id)
+        reglas.exigir(evento.activo && reglas.futuro(evento.fecha, evento.horaInicio), "Solo se editan eventos futuros activos.", HttpStatus.CONFLICT)
+        val seleccionadas = validar(r, id)
+        val inscritos = equipos.findAllByEventoId(id)
+        reglas.exigir(r.cupoEquipos >= inscritos.size, "El cupo no puede ser menor que los equipos ya inscritos.", HttpStatus.CONFLICT)
+        reglas.exigir(inscritos.all { it.integrantes.size >= r.minimoIntegrantes },
+            "El nuevo mínimo deja equipos inscritos sin suficientes integrantes.", HttpStatus.CONFLICT)
+        evento.apply {
+            titulo = r.titulo.trim(); descripcion = r.descripcion.trim(); disciplina = r.disciplina.trim()
+            fecha = r.fecha; horaInicio = r.horaInicio; horaFin = r.horaFin
+            cupoEquipos = r.cupoEquipos; minimoIntegrantes = r.minimoIntegrantes
+            canchas.clear(); canchas.addAll(seleccionadas)
+        }
+        eventos.saveAndFlush(evento)
+        inscritos.forEach { avisos.enviar(it.capitan, "Evento actualizado", "${evento.titulo} · ${evento.fecha} · ${evento.horaInicio}:00", "EVENTOS") }
+        return evento.respuesta()
+    }
+    private fun validar(r: EventoRequest, exceptoId: Long = 0): List<Cancha> {
         reglas.exigir(r.titulo.trim().length in 3..255, "Ingresa un nombre de entre 3 y 255 caracteres.")
         reglas.exigir(r.disciplina.trim().length in 1..255 && r.descripcion.length <= 1000, "Revisa la disciplina y la descripción del evento.")
         reglas.exigir(r.horaInicio in 0..23 && r.horaFin in 1..24 && r.horaFin > r.horaInicio, "El inicio y fin deben formar un intervalo válido entre 0 y 24.")
@@ -38,18 +69,25 @@ class EventoService(
         }
         seleccionadas.forEach { cancha ->
             (r.horaInicio until r.horaFin).forEach { hora ->
-                reglas.validarInstalacion(cancha, r.fecha, hora)
+                reglas.validarInstalacion(cancha, r.fecha, hora, exceptoId)
                 reglas.exigir(!reglas.ocupado(cancha.id, r.fecha, hora) && !reglas.enRevision(cancha.id, r.fecha, hora),
-                    "Hay reservas en ${cancha.nombre}. Reprográmalas antes de crear el evento.", HttpStatus.CONFLICT)
+                    "Hay reservas en ${cancha.nombre}. Reprográmalas antes de guardar el evento.", HttpStatus.CONFLICT)
             }
         }
-        val evento = eventos.saveAndFlush(Evento(titulo = r.titulo.trim(), descripcion = r.descripcion.trim(),
-            disciplina = r.disciplina.trim(), fecha = r.fecha, horaInicio = r.horaInicio, horaFin = r.horaFin,
-            cupoEquipos = r.cupoEquipos, minimoIntegrantes = r.minimoIntegrantes, canchas = seleccionadas.toMutableList()))
-        usuarios.findAll().filter { it.activo }.forEach {
-            avisos.enviar(it, "Nuevo evento", "${evento.titulo} · ${evento.fecha}", "EVENTOS")
-        }
-        return evento.respuesta()
+        return seleccionadas
+    }
+    @Transactional
+    fun eliminar(id: Long) {
+        agenda.bloquear()
+        actor.admin()
+        val evento = obtener(id)
+        val inscritos = equipos.findAllByEventoId(id)
+        inscritos.forEach { avisos.enviar(it.capitan, "Evento eliminado", evento.titulo, "EVENTOS") }
+        // Retira primero las entidades cargadas; las claves foráneas también protegen las relaciones.
+        equipos.deleteAll(inscritos)
+        equipos.flush()
+        eventos.delete(evento)
+        eventos.flush()
     }
     @Transactional
     fun cancelar(id: Long): EventoResponse {
@@ -90,12 +128,12 @@ class EquipoService(
         reglas.exigir(existentes.none { e -> e.integrantes.any { it.id in ids } }, "Un integrante ya está inscrito en otro equipo de este evento.", HttpStatus.CONFLICT)
         val miembros = ids.sorted().map { id ->
             usuarios.findById(id).orElseThrow { ResponseStatusException(HttpStatus.BAD_REQUEST, "Integrante no encontrado.") }.also {
-                reglas.exigir(it.activo && it.rol == RolUsuario.CADETE && it.compania == capitan.compania,
-                    "Todos los integrantes deben ser usuarios activos de tu compañía.")
+                reglas.exigir(it.activo && it.rol == RolUsuario.CADETE,
+                    "Todos los integrantes deben ser usuarios activos.")
             }
         }
         val equipo = equipos.saveAndFlush(Equipo(evento = evento, capitan = capitan, nombre = r.nombre.trim(),
-            compania = capitan.compania, integrantes = miembros.toMutableList()))
+            compania = if (miembros.map { it.compania }.distinct().size == 1) capitan.compania else "Mixta", integrantes = miembros.toMutableList()))
         avisos.enviar(capitan, "Equipo inscrito", "${equipo.nombre} · ${evento.titulo}", "EVENTOS")
         return equipo.respuesta()
     }

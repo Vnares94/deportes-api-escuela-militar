@@ -35,13 +35,13 @@ class ReglasAgenda(
     }
     fun politica(grado: Grado) = politicas.obtenerPorGrado(grado)
     fun futuro(fecha: LocalDate, hora: Int) = fecha.atTime(hora, 0).isAfter(LocalDateTime.now(clock))
-    fun validarInstalacion(cancha: Cancha, fecha: LocalDate, hora: Int) {
+    fun validarInstalacion(cancha: Cancha, fecha: LocalDate, hora: Int, exceptoEventoId: Long = 0) {
         bloque(hora)
         exigir(futuro(fecha, hora), "El bloque ya comenzó.")
         exigir(cancha.activa && cancha.estado == "HABILITADA", "La instalación no está habilitada.")
         exigir(cancha.permite(fecha, hora), "La instalación está cerrada en este día o bloque.")
         exigir(eventos.findAllByCanchaId(cancha.id).none {
-            it.fecha == fecha && hora in it.horaInicio until it.horaFin
+            it.id != exceptoEventoId && it.fecha == fecha && hora in it.horaInicio until it.horaFin
         }, "Horario reservado para un evento institucional.", HttpStatus.CONFLICT)
     }
     fun validarBloque(usuario: Usuario, cancha: Cancha, fecha: LocalDate, hora: Int,

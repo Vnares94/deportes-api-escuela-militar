@@ -168,13 +168,15 @@ class ReservaService(
         val reserva = obtener(id)
         exigir(actor.rol == RolUsuario.ADMIN || actor.id == reserva.usuario.id,
             "Solo puedes cancelar tus propias reservas.", HttpStatus.FORBIDDEN)
-        exigir(reserva.estado == EstadoReserva.CONFIRMADA &&
+        exigir(reserva.estado in ocupantes &&
             reserva.fecha.atTime(reserva.bloqueHorario.take(2).toInt(), 0).isAfter(LocalDateTime.now(clock)),
-            "Solo se cancelan reservas futuras confirmadas.", HttpStatus.CONFLICT)
+            "Solo se cancelan solicitudes pendientes o reservas confirmadas futuras.", HttpStatus.CONFLICT)
+        val eraPendiente = reserva.estado == EstadoReserva.PENDIENTE
         reserva.estado = EstadoReserva.CANCELADA
         reservas.saveAndFlush(reserva)
-        avisos.enviar(reserva.usuario, "Reserva cancelada", "El bloque quedó libre y el token se liberó en la semana de solicitud.", "RESERVAS")
-        if (actor.rol == RolUsuario.CADETE) avisos.administradores("Reserva cancelada por el titular", "${reserva.fecha} · ${reserva.bloqueHorario}", "RESERVAS")
+        avisos.enviar(reserva.usuario, if (eraPendiente) "Solicitud cancelada" else "Reserva cancelada",
+            "El token se liberó en la semana de solicitud.", if (eraPendiente) "SOLICITUDES" else "RESERVAS")
+        if (actor.rol == RolUsuario.CADETE) avisos.administradores(if (eraPendiente) "Solicitud retirada por el titular" else "Reserva cancelada por el titular", "${reserva.fecha} · ${reserva.bloqueHorario}", "RESERVAS")
         espera.promover(reserva.cancha, reserva.fecha, reserva.bloqueHorario.take(2).toInt())
         return respuesta(reserva, actor)
     }
