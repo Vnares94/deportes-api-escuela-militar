@@ -126,7 +126,7 @@ class DeportesApiApplicationTests {
 
     @Test fun `rechazar y cancelar liberan bloque sin perder historial`() {
         val primera = id(call("POST", "/reservas", cadete, solicitud()))
-        assertEquals(409, call("PATCH", "/reservas/$primera/cancelar", cadete).statusCode())
+        assertEquals(403, call("PATCH", "/reservas/$primera/cancelar", otro).statusCode())
         assertEquals(200, call("PATCH", "/reservas/$primera/rechazar", admin, """{"motivo":"Mantenimiento"}""").statusCode())
         assertEquals("RECHAZADA", estado(primera))
         val segunda = id(call("POST", "/reservas", cadete, solicitud()))
@@ -146,6 +146,28 @@ class DeportesApiApplicationTests {
             inicio.countDown()
             return futures.map { it.get(30, TimeUnit.SECONDS) }
         } finally { pool.shutdownNow() }
+    }
+    @Test fun `titular cancela su pendiente libera token y conserva la otra solicitud del bloque`() {
+        val primera = id(call("POST", "/reservas", cadete, solicitud()))
+        val segunda = id(call("POST", "/reservas", otro, solicitud()))
+        assertEquals(403, call("PATCH", "/reservas/$primera/cancelar", otro).statusCode())
+        assertEquals(200, call("PATCH", "/reservas/$primera/cancelar", cadete).statusCode())
+        assertEquals("CANCELADA", estado(primera))
+        assertEquals("PENDIENTE", estado(segunda, otro))
+        assertEquals(409, call("PATCH", "/reservas/$primera/aprobar", admin).statusCode())
+        assertEquals(409, call("PATCH", "/reservas/$primera/cancelar", cadete).statusCode())
+        assertTrue(snapshot()["notificaciones"].any { it["titulo"].asText() == "Solicitud cancelada" })
+        id(call("POST", "/reservas", cadete, solicitud(hora = 12)))
+    }
+    @Test fun `cancelar pendiente al mismo tiempo que aprobar siempre termina cancelada sin duplicados`() {
+        val rid = id(call("POST", "/reservas", cadete, solicitud()))
+        val codigos = simultaneas(Callable { call("PATCH", "/reservas/$rid/cancelar", cadete).statusCode() },
+            Callable { call("PATCH", "/reservas/$rid/aprobar", admin).statusCode() })
+        assertEquals(200, codigos[0])
+        assertTrue(codigos[1] in listOf(200, 409), codigos.toString())
+        assertEquals("CANCELADA", estado(rid))
+        assertEquals(1, snapshot()["reservas"].size())
+        id(call("POST", "/reservas", cadete, solicitud(hora = 12)))
     }
     @Test fun `dos solicitudes comparten bloque y dos aprobaciones simultaneas dejan una confirmada`() {
         val statuses = simultaneas(Callable { call("POST", "/reservas", cadete, solicitud()).statusCode() },
@@ -468,11 +490,11 @@ class DeportesApiApplicationTests {
         assertEquals(1, snapshot()["eventos"].size() + snapshot()["reservas"].size())
     }
 
-    @Test fun `equipos verifican compania integrantes duplicados capitan y retiro autorizado`() {
+    @Test fun `equipos verifican integrantes activos duplicados capitan y retiro autorizado`() {
         val eventoId = id(call("POST", "/eventos", admin, evento(minimo = 2)))
         val diego = usuario("d.morales@escuelamilitar.cl")
         assertEquals(400, call("POST", "/equipos", cadete, equipo(eventoId)).statusCode())
-        assertEquals(400, call("POST", "/equipos", cadete, equipo(eventoId, miembros = setOf(usuario(otro)))).statusCode())
+        assertEquals(400, call("POST", "/equipos", cadete, equipo(eventoId, miembros = setOf(usuario("i.fuentes@escuelamilitar.cl")))).statusCode())
         assertEquals(403, call("POST", "/equipos", admin, equipo(eventoId, miembros = setOf(diego))).statusCode())
         val equipoId = id(call("POST", "/equipos", cadete, equipo(eventoId, miembros = setOf(diego))))
         val inscrito = snapshot()["equipos"].single()
@@ -510,6 +532,61 @@ class DeportesApiApplicationTests {
         val equipoPasado = id(call("POST", "/equipos", cadete, equipo(pasado)))
         jdbc.update("update $schema.eventos set fecha = '2020-01-01' where id = ?", pasado)
         assertEquals(409, call("DELETE", "/equipos/$equipoPasado", admin).statusCode())
+    }
+
+    @Test fun `editar evento conserva identidad e inscritos valida superposiciones y libera el horario anterior`() {
+        val eid = id(call("POST", "/eventos", admin, evento()))
+        val equipoId = id(call("POST", "/equipos", cadete, equipo(eid)))
+        assertEquals(403, call("PUT", "/eventos/$eid", cadete, evento()).statusCode())
+        assertEquals(200, call("PUT", "/eventos/$eid", admin, evento()).statusCode()) // No se superpone consigo mismo.
+        val cambio = evento(setOf(cancha(1)), inicio = 14, fin = 16).replace("Competencia de prueba", "Competencia editada")
+        assertEquals(200, call("PUT", "/eventos/$eid", admin, cambio).statusCode())
+        val visto = snapshot()["eventos"].single()
+        assertEquals(eid, visto["id"].asLong())
+        assertEquals("Competencia editada", visto["titulo"].asText())
+        assertEquals(equipoId, snapshot()["equipos"].single()["id"].asLong())
+        assertTrue(snapshot()["notificaciones"].any { it["titulo"].asText() == "Evento actualizado" })
+        id(call("POST", "/reservas", cadete, solicitud()))
+        assertEquals(409, call("PUT", "/eventos/$eid", admin, evento()).statusCode())
+        assertEquals("Competencia editada", snapshot()["eventos"].single()["titulo"].asText())
+        assertEquals(409, call("POST", "/reservas", otro, solicitud(cancha(1), hora = 14)).statusCode())
+    }
+
+    @Test fun `editar no invalida equipos inscritos ni permite cambios de eventos cerrados`() {
+        val eid = id(call("POST", "/eventos", admin, evento()))
+        id(call("POST", "/equipos", cadete, equipo(eid)))
+        id(call("POST", "/equipos", otro, equipo(eid, "Charlie")))
+        assertEquals(409, call("PUT", "/eventos/$eid", admin, evento(cupos = 1)).statusCode())
+        assertEquals(409, call("PUT", "/eventos/$eid", admin, evento(minimo = 2)).statusCode())
+        assertEquals(2, snapshot()["equipos"].size())
+        assertEquals(200, call("PATCH", "/eventos/$eid/cancelar", admin).statusCode())
+        assertEquals(409, call("PUT", "/eventos/$eid", admin, evento()).statusCode())
+    }
+
+    @Test fun `solo admin elimina evento inscripciones y relaciones y los clientes dejan de verlo`() {
+        val eid = id(call("POST", "/eventos", admin, evento()))
+        id(call("POST", "/equipos", cadete, equipo(eid)))
+        assertEquals(403, call("DELETE", "/eventos/$eid", cadete).statusCode())
+        assertEquals(1, snapshot()["equipos"].size())
+        assertEquals(204, call("DELETE", "/eventos/$eid", admin).statusCode())
+        assertEquals(0, snapshot()["eventos"].size())
+        assertEquals(0, snapshot()["equipos"].size())
+        assertEquals(0, jdbc.queryForObject("select count(*) from $schema.equipo_integrantes", Int::class.java))
+        assertEquals(0, jdbc.queryForObject("select count(*) from $schema.evento_canchas", Int::class.java))
+        assertTrue(snapshot()["notificaciones"].any { it["titulo"].asText() == "Evento eliminado" })
+        assertEquals(404, call("DELETE", "/eventos/$eid", admin).statusCode())
+        id(call("POST", "/reservas", cadete, solicitud()))
+    }
+
+    @Test fun `equipos mixtos admiten companias distintas y el directorio omite correos ajenos`() {
+        val eid = id(call("POST", "/eventos", admin, evento(minimo = 2)))
+        id(call("POST", "/equipos", cadete, equipo(eid, miembros = setOf(usuario(otro)))))
+        val equipo = snapshot()["equipos"].single()
+        assertEquals("Mixta", equipo["compania"].asText())
+        assertEquals(2, equipo["integrantes"].size())
+        val directorio = snapshot()["usuarios"]
+        assertTrue(directorio.any { it["id"].asLong() == usuario(otro) && it["compania"].asText() == "Charlie" })
+        assertTrue(directorio.filter { it["id"].asLong() != usuario(cadete) }.all { it["correo"].asText().isEmpty() })
     }
 
     @Test fun `espera usa titular autenticado y permite salir solo al propietario`() {
