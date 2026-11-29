@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: escuela_demo
+      POSTGRES_USER: escuela_demo
+      POSTGRES_PASSWORD: DemoDb123
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - escuela_pg_data:/var/lib/postgresql/data
+      - ./scripts/crear-base-test.sql:/docker-entrypoint-initdb.d/crear-base-test.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U escuela_demo -d escuela_demo"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  escuela_pg_data:

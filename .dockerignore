@@ -1,0 +1,11 @@
+.git
+.gradle
+.kotlin
+.runtime
+.idea
+build
+.env
+.env.*
+*.jks
+*.keystore
+*.log

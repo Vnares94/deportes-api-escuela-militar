@@ -1,0 +1,28 @@
+server:
+  port: ${PORT:8081}
+spring:
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+      fail-on-null-for-primitives: true
+      fail-on-unknown-properties: true
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USER}
+    password: ${DATABASE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 8
+  flyway:
+    default-schema: ${DATABASE_SCHEMA:escuela_reservas}
+    schemas: ${DATABASE_SCHEMA:escuela_reservas}
+    create-schemas: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: ${DATABASE_SCHEMA:escuela_reservas}
+app:
+  demo-data: ${DEMO_DATA:false}

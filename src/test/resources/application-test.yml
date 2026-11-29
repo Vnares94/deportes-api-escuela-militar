@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    url: ${TEST_DATABASE_URL:jdbc:postgresql://127.0.0.1:55432/escuela_test}
+    username: ${TEST_DATABASE_USER:escuela_demo}
+    password: ${TEST_DATABASE_PASSWORD:DemoDb123}
+  flyway:
+    schemas: escuela_reservas_test
+    default-schema: escuela_reservas_test
+  jpa:
+    properties:
+      hibernate:
+        default_schema: escuela_reservas_test
+app:
+  demo-data: true

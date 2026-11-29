@@ -1,0 +1,1 @@
+ALTER TABLE canchas ADD COLUMN observaciones VARCHAR(1000) NOT NULL DEFAULT '';

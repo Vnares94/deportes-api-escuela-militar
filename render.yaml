@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: escuela-militar-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/salud
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USER
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: DATABASE_SCHEMA
+        value: escuela_reservas_dsy1105
+      - key: DEMO_DATA
+        value: "false"
+      - key: PORT
+        value: "10000"
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "4"
+      - key: SERVER_TOMCAT_THREADS_MAX
+        value: "20"
