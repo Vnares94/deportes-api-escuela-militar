@@ -1,6 +1,6 @@
 # deportes-api · reservas compartidas
 
-Preparación actual para Render: **Spring 0.0.6**, Dockerfile, Blueprint gratuito y comprobación pública de conexión a la base. [Paso a paso del despliegue](README_RENDER.md). La versión de los teléfonos sigue en 1.8 LAN hasta compilar el APK con la URL pública verificada.
+Versión actual: **Spring 0.0.6 y Android 1.9**, desplegada en Render Free y conectada al PostgreSQL de Supabase. [Configuración y comprobaciones del despliegue](README_RENDER.md). [Salud pública](https://escuela-militar-api-vnares94.onrender.com/api/v1/salud): debe responder `{"estado":"OK"}`. Los teléfonos con el APK 1.9 pueden usar cualquier conexión a internet; el computador no necesita ejecutar Spring.
 
 Versión 0.0.5-SNAPSHOT (Android 1.8). Admite varias solicitudes pendientes por bloque y una sola confirmada. Aprobar rechaza automáticamente las competidoras y libera sus tokens. Los lotes se procesan en una transacción, sin aprobaciones parciales ante conflictos. Incluye expiración y archivo sin borrar historial mediante Flyway V4. [Reglas y comprobaciones 1.8](../../EscuelaMilitarv2/EscuelaMilitarCorregida/documentacion/VERIFICACION_AJUSTES_1_8.md).
 
