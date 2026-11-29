@@ -1,12 +1,12 @@
 # Desplegar Escuela Militar en Render
 
-Despliegue verificado el 29 de noviembre de 2026: **Spring 0.0.6 en Render Free y Android 1.9**. Render ejecuta Spring y la base continúa en PostgreSQL de Supabase, con el esquema y los datos existentes.
+Despliegue verificado el 29 de noviembre de 2026: **Spring 0.0.7 en Render Free y Android 1.10**. Render ejecuta Spring y la base continúa en PostgreSQL de Supabase, con el esquema y los datos existentes.
 
 - API: [escuela-militar-api-vnares94.onrender.com](https://escuela-militar-api-vnares94.onrender.com/).
 - Comprobación de conexión a PostgreSQL: [GET /api/v1/salud](https://escuela-militar-api-vnares94.onrender.com/api/v1/salud).
 - Código: [Vnares94/deportes-api-escuela-militar](https://github.com/Vnares94/deportes-api-escuela-militar).
 
-Los teléfonos con el APK 1.9 solo necesitan internet; pueden usar redes diferentes o datos móviles. El computador no necesita ejecutar Spring. Los pasos siguientes documentan la configuración aplicada y permiten repetirla.
+Los teléfonos con el APK 1.10 solo necesitan internet; pueden usar redes diferentes o datos móviles. El computador no necesita ejecutar Spring. Los pasos siguientes documentan la configuración aplicada y permiten repetirla.
 
 ## 1. Subir el código de la API a GitHub
 
@@ -65,9 +65,9 @@ Esta ruta consulta PostgreSQL sin mostrar información privada. Las reservas y e
 
 ## 5. Actualizar las apps
 
-Android 1.9 ya se compiló con `DEPORTES_API_URL=https://escuela-militar-api-vnares94.onrender.com/`. El valor queda dentro del APK: los APK LAN anteriores siguen apuntando al computador hasta instalar la actualización. El archivo entregable es `EscuelaMilitar-1.9-debug.apk`; conserva la firma de 1.8 y permite actualizar sin desinstalar.
+Android 1.10 ya se compiló con `DEPORTES_API_URL=https://escuela-militar-api-vnares94.onrender.com/`. El valor queda dentro del APK: los APK LAN anteriores siguen apuntando al computador hasta instalar la actualización. El archivo entregable es `EscuelaMilitar-1.10-debug.apk`; conserva la firma de 1.8 y permite actualizar sin desinstalar.
 
-Queda el ensayo físico del APK 1.9: solicitud desde A, aprobación desde B y actualización en A, utilizando redes distintas. El recorrido público ya pasó con clientes HTTP separados; el flujo Retrofit/Room pasó contra una API y una base de prueba aisladas. No se ha ejecutado este APK en los teléfonos desde Codex.
+Queda el ensayo físico del APK 1.10: solicitud desde A, aprobación desde B y actualización en A, utilizando redes distintas. El recorrido público ya pasó con clientes HTTP separados; el flujo Retrofit/Room pasó contra una API y una base de prueba aisladas. No se ha ejecutado este APK en los teléfonos desde Codex.
 
 El plan Free se suspende después de 15 minutos sin tráfico. El primer arranque observado de Spring tomó 125 segundos; puede haber espera de dos o tres minutos al reactivarse. El login Android espera hasta 180 segundos de lectura; `/estado` hasta 30 segundos para la primera carga de Hibernate. Las mutaciones conservan lectura de 10 segundos, límite total de 15 y ningún reenvío automático. Para la presentación conviene comprobar salud e ingreso unos minutos antes.
 
@@ -75,8 +75,12 @@ El plan Free se suspende después de 15 minutos sin tráfico. El primer arranque
 
 La imagen Docker se construyó y arrancó en Render: estado **Live**, conexión al PostgreSQL real, cinco migraciones validadas y esquema existente en V4, sin reinicialización de datos. `/salud` respondió 200 y `/estado` sin credenciales respondió 401.
 
-Pasaron 45 pruebas de Spring y 129 de Android, sin fallos ni omisiones; cobertura de líneas de lógica Android 96,13%. Se compiló el APK y el código de pruebas instrumentadas; lint terminó sin errores. El ingreso y la primera consulta toleraron respuestas demoradas sin repetir solicitudes.
+Pasaron 51 pruebas de Spring y 137 de Android, sin fallos ni omisiones; cobertura de líneas de lógica Android 96,28%. Se compiló el APK y el código de pruebas instrumentadas; lint terminó sin errores. El ingreso y la primera consulta toleraron respuestas demoradas sin repetir solicitudes.
 
 Contra la URL pública se crearon dos solicitudes de cuentas ficticias en un bloque libre: administración vio ambas, la selección conflictiva devolvió 409 sin cambios, el cadete no pudo aprobar (403) y la elección confirmó una y rechazó la otra. Ambos clientes leyeron el cambio. La reserva confirmada de esta prueba se canceló al terminar; los dos tokens quedaron libres y las seis reservas anteriores se conservaron intactas. Falta el ensayo físico de la actualización; el release firmado se aborda después.
 
 Referencias oficiales: [Docker en Render](https://render.com/docs/docker), [Blueprints](https://render.com/docs/blueprint-spec), [comprobaciones de salud](https://render.com/docs/health-checks), [límites del plan gratuito](https://render.com/docs/free).
+
+## Ajustes de presentación 1.10
+
+La configuración privada, la URL y el esquema V4 se mantienen. La actualización agrega edición/eliminación de eventos, cancelación de pendientes y equipos mixtos. Los datos ficticios del 2 de diciembre se cargan una sola vez mediante [el script de presentación](scripts/README_PRESENTACION.md); no se cargan automáticamente al reiniciar o desplegar. Android migra su caché Room 3→4 conservando los datos.

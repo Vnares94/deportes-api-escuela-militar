@@ -9,3 +9,5 @@ build
 *.jks
 *.keystore
 *.log
+__pycache__/
+*.pyc

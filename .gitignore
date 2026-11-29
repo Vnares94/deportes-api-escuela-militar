@@ -10,3 +10,5 @@ build/
 !.env.supabase.example
 *.jks
 *.keystore
+__pycache__/
+*.pyc

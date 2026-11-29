@@ -1,8 +1,8 @@
 # deportes-api · reservas compartidas
 
-Versión actual: **Spring 0.0.6 y Android 1.9**, desplegada en Render Free y conectada al PostgreSQL de Supabase. [Configuración y comprobaciones del despliegue](README_RENDER.md). [Salud pública](https://escuela-militar-api-vnares94.onrender.com/api/v1/salud): debe responder `{"estado":"OK"}`. Los teléfonos con el APK 1.9 pueden usar cualquier conexión a internet; el computador no necesita ejecutar Spring.
+Versión actual: **Spring 0.0.7 y Android 1.10**, desplegada en Render Free y conectada al PostgreSQL de Supabase. [Configuración y comprobaciones del despliegue](README_RENDER.md). [Salud pública](https://escuela-militar-api-vnares94.onrender.com/api/v1/salud): debe responder `{"estado":"OK"}`. Los teléfonos con el APK 1.10 pueden usar cualquier conexión a internet; el computador no necesita ejecutar Spring.
 
-Versión 0.0.5-SNAPSHOT (Android 1.8). Admite varias solicitudes pendientes por bloque y una sola confirmada. Aprobar rechaza automáticamente las competidoras y libera sus tokens. Los lotes se procesan en una transacción, sin aprobaciones parciales ante conflictos. Incluye expiración y archivo sin borrar historial mediante Flyway V4. [Reglas y comprobaciones 1.8](../../EscuelaMilitarv2/EscuelaMilitarCorregida/documentacion/VERIFICACION_AJUSTES_1_8.md).
+Antecedente 0.0.5-SNAPSHOT (Android 1.8). Admite varias solicitudes pendientes por bloque y una sola confirmada. Aprobar rechaza automáticamente las competidoras y libera sus tokens. Los lotes se procesan en una transacción, sin aprobaciones parciales ante conflictos. Incluye expiración y archivo sin borrar historial mediante Flyway V4. [Reglas y comprobaciones 1.8](../../EscuelaMilitarv2/EscuelaMilitarCorregida/documentacion/VERIFICACION_AJUSTES_1_8.md).
 
 
 La conexión real a Supabase quedó verificada el 29 de noviembre de 2026. El arranque habitual, desde esta carpeta y con Java 17 o superior, es:
@@ -47,7 +47,7 @@ La demostración temporal anterior de `/tmp` dejó de estar disponible durante e
 
 ## Eventos, equipos, espera y notificaciones (1.6)
 
-La migración V3 conserva los eventos anteriores y relaciona cada evento con una o varias instalaciones. Crear/cancelar un evento exige administración; se comprueban disponibilidad y horarios. Los equipos se inscriben con el capitán de la sesión, integrantes activos de su compañía, mínimo exigido y cupo del evento. Solo capitán o administración retiran un equipo antes del inicio.
+La migración V3 conserva los eventos anteriores y relaciona cada evento con una o varias instalaciones. Crear/cancelar un evento exige administración; se comprueban disponibilidad y horarios. Los equipos se inscriben con el capitán de la sesión, integrantes activos de distintas compañías, mínimo exigido y cupo del evento. Solo capitán o administración retiran un equipo antes del inicio.
 
 La espera deriva el titular de la sesión y permite unirse a un bloque Confirmado. Si hay pendientes para un bloque libre, administración puede revisarlas antes de promover desde espera. Al rechazar, cancelar, reprogramar o archivar al titular se revisa por orden de llegada: se omiten cuentas sin acceso, sin tokens o que ya no cumplen las reglas, y se asigna a la primera elegible según su política vigente. La liberación y la asignación se guardan en una sola transacción. PostgreSQL serializa las escrituras de agenda con un bloqueo de transacción; se mantienen los índices únicos de reserva. Es una solución sencilla para el volumen del proyecto, sin procesos ni colas externas.
 
@@ -58,3 +58,9 @@ La espera deriva el titular de la sesión y permite unirse a un bloque Confirmad
 ## Preparar la conexión Supabase
 
 Completa `.env.supabase` con los datos de **Connect → Session pooler**. El archivo real queda ignorado por Git; `.env.supabase.example` contiene solo marcadores. `scripts/iniciar-supabase.sh` prepara el arranque con esas variables y el puerto inicial 8082. [Pasos y comprobación pendiente](../../EscuelaMilitarv2/EscuelaMilitarCorregida/documentacion/CONFIGURAR_SUPABASE.md).
+
+## Actualización 1.10
+
+Permite editar eventos futuros activos (`PUT /api/v1/eventos/{id}`) conservando sus equipos y validando horarios, cupos y mínimos. Administración también puede eliminarlos (`DELETE /api/v1/eventos/{id}`), retirando sus inscripciones en una transacción. El titular puede cancelar una solicitud Pendiente futura y recuperar el token. Los equipos admiten integrantes de distintas compañías; el directorio compartido sigue ocultando los correos ajenos.
+
+Verificación: 51 pruebas Spring y 137 Android aprobadas, sin omisiones. Android usa Room 4 con migración que conserva los datos y permite varios correos ocultos vacíos. [Carga ficticia para la presentación del 2 de diciembre](scripts/README_PRESENTACION.md): cuatro usuarios nuevos, diez eventos y diez solicitudes; se ejecuta manualmente y no reemplaza registros.
