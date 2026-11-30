@@ -21,7 +21,7 @@ class PoliticaService(private val politicas: PoliticaRepository, private val act
         val valores = politicas.findAll().associate { it.clave to it.valor }
         return Grado.entries.map { grado ->
             PoliticaReservaResponse(grado,
-                valores["${grado.name}_TOKENS"]?.toIntOrNull() ?: when (grado) { Grado.CADETE -> 1; Grado.CABO -> 2; Grado.TENIENTE -> 3 },
+                valores["${grado.name}_TOKENS"]?.toIntOrNull() ?: when (grado) { Grado.CADETE -> 3; Grado.CABO -> 4; Grado.TENIENTE -> 5 },
                 valores["${grado.name}_ANTICIPACION"]?.toIntOrNull() ?: when (grado) { Grado.CADETE -> 3; Grado.CABO -> 7; Grado.TENIENTE -> 14 },
                 valores["${grado.name}_APROBACION"]?.toBooleanStrictOrNull() ?: true)
         }

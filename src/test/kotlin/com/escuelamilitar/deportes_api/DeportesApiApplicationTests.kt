@@ -344,6 +344,20 @@ class DeportesApiApplicationTests {
         mapOf("grado" to "TENIENTE", "tokensSemana" to 3, "anticipacionDias" to 14, "requiereAprobacion" to true)
     )))
 
+    @Test fun `cupos iniciales permiten tres cuatro y cinco solicitudes segun grado y cancelar libera un token`() {
+        // Fuerza los valores de respaldo; el resto de las pruebas configura sus propios cupos.
+        jdbc.update("update $schema.politicas set valor = 'sin_configurar' where clave like '%_TOKENS'")
+        listOf(Triple(cadete, "CADETE", 3), Triple("d.morales@escuelamilitar.cl", "CABO", 4),
+            Triple("v.soto@escuelamilitar.cl", "TENIENTE", 5)).forEach { (correo, grado, cupo) ->
+            val politica = json.readTree(call("GET", "/estado", correo).body())["politicas"].first { it["grado"].asText() == grado }
+            assertEquals(cupo, politica["tokensSemana"].asInt())
+            val creadas = (0 until cupo).map { id(call("POST", "/reservas", correo, solicitud(hora = 8 + it))) }
+            assertEquals(409, call("POST", "/reservas", correo, solicitud(hora = 8 + cupo)).statusCode())
+            assertEquals(200, call("PATCH", "/reservas/${creadas.first()}/cancelar", correo).statusCode())
+            id(call("POST", "/reservas", correo, solicitud(hora = 8 + cupo)))
+        }
+    }
+
     @Test fun `administracion guarda politicas y Spring las aplica a nuevas reservas`() {
         assertEquals(3, json.readTree(call("GET", "/politicas/grados", admin).body()).size())
         val respuesta = call("PUT", "/politicas/grados", admin, politicas(2, 7, false))
