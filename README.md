@@ -1,19 +1,18 @@
-# deportes-api · reservas compartidas
+# Escuela Militar API Spring Boot
 
-Versión actual: **Spring 0.0.7 y Android 1.10**, desplegada en Render Free y conectada al PostgreSQL de Supabase. [Configuración y comprobaciones del despliegue](README_RENDER.md). [Salud pública](https://escuela-militar-api-vnares94.onrender.com/api/v1/salud): debe responder `{"estado":"OK"}`. Los teléfonos con el APK 1.10 pueden usar cualquier conexión a internet; el computador no necesita ejecutar Spring.
+Backend Kotlin y Spring Boot para Gestión Deportiva de Escuela Militar, Evaluación Parcial 4 DSY1105, Duoc UC. **Integrantes:** Libertad Gallardo, Vicente Menares, Santiago Villarroel y Duval Ramos.
 
-Antecedente 0.0.5-SNAPSHOT (Android 1.8). Admite varias solicitudes pendientes por bloque y una sola confirmada. Aprobar rechaza automáticamente las competidoras y libera sus tokens. Los lotes se procesan en una transacción, sin aprobaciones parciales ante conflictos. Incluye expiración y archivo sin borrar historial mediante Flyway V4. [Reglas y comprobaciones 1.8](../../EscuelaMilitarv2/EscuelaMilitarCorregida/documentacion/VERIFICACION_AJUSTES_1_8.md).
+Versión Spring **0.0.7-SNAPSHOT**, compatible con Android **1.12**. [Código, APK firmado y documentación de la entrega](https://github.com/Desarrollo-de-Aplicaciones-Moviles-2026/EscuelaMilitarv2). [Servicio HTTPS](https://escuela-militar-api-vnares94.onrender.com/api/v1/salud).
 
+## Qué hace
 
-La conexión real a Supabase quedó verificada el 29 de noviembre de 2026. El arranque habitual, desde esta carpeta y con Java 17 o superior, es:
+Gestiona cuentas activas, instalaciones y horarios, políticas, reservas, eventos, equipos, lista de espera y avisos internos. Obtiene rol y titular de la autenticación HTTP Basic; verifica contraseñas con BCrypt. Los servicios aplican las reglas y JPA accede a PostgreSQL. Flyway mantiene el esquema.
 
-```bash
-bash scripts/iniciar-supabase.sh
-```
+Varias solicitudes pueden quedar Pendientes para un mismo bloque. Aprobar una rechaza las competidoras. El índice único parcial de PostgreSQL permite una sola Confirmada por cancha, fecha y horario. Las operaciones de agenda usan transacciones y bloqueos. Los lotes con conflictos se rechazan íntegramente.
 
-Carga `.env.supabase` (privado, ignorado por Git), usa el esquema `escuela_reservas_dsy1105` y sirve la API en 8081. El archivo local ya está preparado; `.env.supabase.example` es la plantilla sin credenciales. [Resultados y recorrido final](../../EscuelaMilitarv2/EscuelaMilitarCorregida/documentacion/VERIFICACION_SUPABASE.md).
+## Arranque local con datos ficticios
 
-Microservicio Spring Boot/Kotlin para Escuela Militar, DSY1105, Duoc UC. JDK 17, PostgreSQL y migraciones Flyway. La configuración de conexión se recibe mediante variables de entorno; consulta `.env.example`.
+Requiere JDK 17 y PostgreSQL 16. Se puede levantar PostgreSQL con Docker Compose:
 
 ```bash
 docker compose up -d --wait
@@ -25,42 +24,41 @@ bash gradlew test bootJar
 bash gradlew bootRun
 ```
 
-Las pruebas usan `escuela_test` y el esquema `escuela_reservas_test`; el arranque usa `escuela_demo` y `escuela_reservas`. Si no utilizas Docker, prepara esas dos bases aisladas en PostgreSQL y ajusta las variables. La API no utiliza la base local antigua `gestion_deportiva` por defecto.
+También se incluye `bash scripts/iniciar-demo.sh` para PostgreSQL 16 instalado en Linux. El script utiliza 127.0.0.1:55432 y datos locales dentro de `.runtime`, excluida de Git. Ambas alternativas usan los mismos puertos y no deben ejecutarse simultáneamente.
 
-El esquema de aplicación debe estar vacío al aplicar V1. No modifica las tablas Supabase REST de `public`, no migra registros `ACTIVA`/`COMPLETADA` de la API anterior ni borra datos previos. `DEMO_DATA=true` carga usuarios ficticios y veinte instalaciones solo cuando sus tablas están vacías. La contraseña de demostración es `Clave123`.
+`.env.example` contiene credenciales ficticias. `escuela_demo` es la base local de demostración y `escuela_test`, la base aislada de pruebas. No configurar las pruebas para que usen la base compartida de Supabase. `DEMO_DATA=true` inicializa cuentas y catálogo cuando sus tablas están vacías. Clave de las cuentas ficticias: Clave123.
 
-[Arranque, configuración Supabase, endpoints y único recorrido entre teléfonos](../../EscuelaMilitarv2/EscuelaMilitarCorregida/documentacion/FLUJO_COMPARTIDO.md).
+## Variables
 
-[Comprobaciones de políticas y usuarios 1.5](../../EscuelaMilitarv2/EscuelaMilitarCorregida/documentacion/VERIFICACION_POLITICAS_USUARIOS.md).
+| Variable | Uso |
+| --- | --- |
+| DATABASE_URL | URL JDBC de PostgreSQL |
+| DATABASE_USER | Usuario PostgreSQL |
+| DATABASE_PASSWORD | Contraseña privada |
+| DATABASE_SCHEMA | Esquema de la aplicación |
+| DEMO_DATA | Inicialización de datos ficticios |
+| PORT | Puerto HTTP del servicio |
+| TEST_DATABASE_URL, TEST_DATABASE_USER, TEST_DATABASE_PASSWORD | Conexión aislada para pruebas |
 
-## Arranque local en este computador
+En el despliegue real, Render ejecuta Spring y Supabase aloja PostgreSQL. Las variables privadas se cargan en el servicio; no se publican `.env` reales. El APK usa la URL pública de Render. No necesita la contraseña de PostgreSQL ni estar en la misma Wi-Fi que el computador.
 
-Con PostgreSQL 16 instalado y Java disponible:
+## Contrato utilizado por Android
 
-```bash
-bash scripts/iniciar-demo.sh
-```
+- `POST /api/v1/auth/login`, `GET /api/v1/estado`.
+- Instalaciones: `POST /api/v1/canchas`, `PUT /api/v1/canchas/{id}`, `PATCH /api/v1/canchas/{id}/archivo`.
+- Políticas y usuarios: `PUT /api/v1/politicas/grados`, `PATCH /api/v1/usuarios/{id}/estado`.
+- Reservas: `POST /api/v1/reservas`, `PATCH /api/v1/reservas/{id}/aprobar`, `/rechazar`, `/cancelar`, `/reprogramar`.
+- Lotes y expiradas: `POST /api/v1/reservas/resolver-lote`, `POST /api/v1/reservas/expiradas/archivar`.
+- Eventos: `POST /api/v1/eventos`, `PUT` o `DELETE /api/v1/eventos/{id}`, `PATCH /api/v1/eventos/{id}/cancelar`.
+- Equipos: `POST /api/v1/equipos`, `DELETE /api/v1/equipos/{id}`.
+- Espera: `POST /api/v1/esperas`, `DELETE /api/v1/esperas/{id}`.
 
-El script crea la base ficticia una vez, guarda sus datos en `.runtime/postgres`, inicia PostgreSQL local en 55432 y ejecuta el JAR en 8081. Mantén esa terminal abierta durante las pruebas. Las siguientes ejecuciones conservan los datos. `.runtime` está ignorada por Git y no forma parte del código que se entrega. La opción Docker Compose anterior continúa disponible para otro entorno; ambas usan 55432 y se ejecutan de forma alternativa.
+Las respuestas del contrato móvil utilizan IDs numéricos, fecha AAAA-MM-DD, horaInicio numérica y estados PENDIENTE, CONFIRMADA, RECHAZADA, CANCELADA y EXPIRADA. Los servicios comprueban permisos y titularidad. `GET /api/v1/salud` es público y solo comprueba que Spring responde.
 
-La demostración temporal anterior de `/tmp` dejó de estar disponible durante esta etapa. La nueva demostración persistente comienza con las cuentas e instalaciones ficticias; no recupera sus reservas anteriores. Las pruebas automáticas siguen utilizando otra base, `escuela_test`.
+## Pruebas y documentación
 
-## Eventos, equipos, espera y notificaciones (1.6)
+`bash gradlew test` ejecuta las pruebas del backend; el perfil test usa su propia base y esquema. [Resultados y recorrido de entrega](https://github.com/Desarrollo-de-Aplicaciones-Moviles-2026/EscuelaMilitarv2/blob/main/EscuelaMilitarCorregida/documentacion/PRUEBAS.md). [Arquitectura, endpoints y reglas completas](https://github.com/Desarrollo-de-Aplicaciones-Moviles-2026/EscuelaMilitarv2/blob/main/EscuelaMilitarCorregida/documentacion/MANUAL_TECNICO.md).
 
-La migración V3 conserva los eventos anteriores y relaciona cada evento con una o varias instalaciones. Crear/cancelar un evento exige administración; se comprueban disponibilidad y horarios. Los equipos se inscriben con el capitán de la sesión, integrantes activos de distintas compañías, mínimo exigido y cupo del evento. Solo capitán o administración retiran un equipo antes del inicio.
+La API externa de clima se consume desde Android mediante un cliente Retrofit independiente hacia Open-Meteo. No se comparten con ese proveedor las credenciales de este backend.
 
-La espera deriva el titular de la sesión y permite unirse a un bloque Confirmado. Si hay pendientes para un bloque libre, administración puede revisarlas antes de promover desde espera. Al rechazar, cancelar, reprogramar o archivar al titular se revisa por orden de llegada: se omiten cuentas sin acceso, sin tokens o que ya no cumplen las reglas, y se asigna a la primera elegible según su política vigente. La liberación y la asignación se guardan en una sola transacción. PostgreSQL serializa las escrituras de agenda con un bloqueo de transacción; se mantienen los índices únicos de reserva. Es una solución sencilla para el volumen del proyecto, sin procesos ni colas externas.
-
-`GET /api/v1/estado` incluye eventos, equipos con integrantes, espera y avisos propios, manteniendo una lectura consistente. El directorio de compañeros omite correos ajenos. Los destinatarios pueden consultar y marcar sus avisos como leídos mediante las rutas existentes; la pantalla Android mantiene su lista y filtros locales actuales. No se incorporó mensajería push.
-
-[Resultados y recorrido entre teléfonos 1.6](../../EscuelaMilitarv2/EscuelaMilitarCorregida/documentacion/VERIFICACION_EVENTOS_ESPERA.md).
-
-## Preparar la conexión Supabase
-
-Completa `.env.supabase` con los datos de **Connect → Session pooler**. El archivo real queda ignorado por Git; `.env.supabase.example` contiene solo marcadores. `scripts/iniciar-supabase.sh` prepara el arranque con esas variables y el puerto inicial 8082. [Pasos y comprobación pendiente](../../EscuelaMilitarv2/EscuelaMilitarCorregida/documentacion/CONFIGURAR_SUPABASE.md).
-
-## Actualización 1.10
-
-Permite editar eventos futuros activos (`PUT /api/v1/eventos/{id}`) conservando sus equipos y validando horarios, cupos y mínimos. Administración también puede eliminarlos (`DELETE /api/v1/eventos/{id}`), retirando sus inscripciones en una transacción. El titular puede cancelar una solicitud Pendiente futura y recuperar el token. Los equipos admiten integrantes de distintas compañías; el directorio compartido sigue ocultando los correos ajenos.
-
-Verificación: 51 pruebas Spring y 137 Android aprobadas, sin omisiones. Android usa Room 4 con migración que conserva los datos y permite varios correos ocultos vacíos. [Carga ficticia para la presentación del 2 de diciembre](scripts/README_PRESENTACION.md): cuatro usuarios nuevos, diez eventos y diez solicitudes; se ejecuta manualmente y no reemplaza registros.
+El historial técnico de GitHub se conserva. La evidencia de Trello queda pendiente de incorporar. Los materiales personales de estudio y la clave privada de firma no forman parte del código publicado.

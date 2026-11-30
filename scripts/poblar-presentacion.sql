@@ -58,7 +58,7 @@ BEGIN
         ORDER BY c.id,h LIMIT 1;
         IF cid IS NULL THEN RAISE EXCEPTION 'No hay horario libre para el evento demo %; se revierte toda la carga.',i; END IF;
         INSERT INTO eventos(titulo,descripcion,fecha,hora_inicio,hora_fin,disciplina,cupo_equipos,minimo_integrantes,activo)
-            VALUES('Demo · '||titulos[i],'Datos ficticios para la presentación DSY1105. Inscripción de equipos de distintas compañías.',
+            VALUES('Demo · '||titulos[i],'',
                    v_fecha,hora,hora+2,disciplinas[i],4,2,true) RETURNING id INTO eid;
         INSERT INTO evento_canchas(evento_id,cancha_id) VALUES(eid,cid);
         eventos_demo := array_append(eventos_demo,eid);
