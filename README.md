@@ -2,7 +2,7 @@
 
 Backend Kotlin y Spring Boot para Gestión Deportiva de Escuela Militar, Evaluación Parcial 4 DSY1105, Duoc UC. **Integrantes:** Libertad Gallardo, Vicente Menares, Santiago Villarroel y Duval Ramos.
 
-Versión Spring **0.0.7-SNAPSHOT**, compatible con Android **1.12**. [Código, APK firmado y documentación de la entrega](https://github.com/Desarrollo-de-Aplicaciones-Moviles-2026/EscuelaMilitarv2). [Servicio HTTPS](https://escuela-militar-api-vnares94.onrender.com/api/v1/salud).
+Versión Spring **0.0.7-SNAPSHOT**, compatible con Android **1.13**. [Código, APK firmado y documentación de la entrega](https://github.com/Desarrollo-de-Aplicaciones-Moviles-2026/EscuelaMilitarv2). [Servicio HTTPS](https://escuela-militar-api-vnares94.onrender.com/api/v1/salud).
 
 ## Qué hace
 
